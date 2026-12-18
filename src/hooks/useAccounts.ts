@@ -31,6 +31,13 @@ export interface AccountsState {
   loading: boolean;
   error: LoadError | null;
   heldCount: number;
+  /**
+   * A read has finished since the last clear. `loading` alone cannot say so:
+   * clearing (the vault state not known yet, or locked) also ends it, with an
+   * empty list that is not the user's — and a decision taken on that list was
+   * taken on nothing (popup/App.tsx, noticesSettled).
+   */
+  loaded: boolean;
 }
 
 export interface AccountsLoader {
@@ -127,7 +134,7 @@ export function createAccountsLoader(publish: (patch: Partial<AccountsState>) =>
     } finally {
       // Only the latest read ends the spinner; an older one finishing late
       // would otherwise take it down over a list that is still being read.
-      if (current()) publish({ loading: false });
+      if (current()) publish({ loading: false, loaded: true });
     }
   };
 
@@ -137,7 +144,7 @@ export function createAccountsLoader(publish: (patch: Partial<AccountsState>) =>
     clear() {
       generation++;
       shown = false;
-      publish({ accounts: [], heldCount: 0, loading: false });
+      publish({ accounts: [], heldCount: 0, loading: false, loaded: false });
     },
   };
 }
@@ -145,6 +152,7 @@ export function createAccountsLoader(publish: (patch: Partial<AccountsState>) =>
 export function useAccounts(vaultLocked: boolean) {
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loaded, setLoaded] = useState(false);
   /** Why the list could not be loaded normally; App words it in the user's language. */
   const [error, setError] = useState<LoadError | null>(null);
   /**
@@ -166,6 +174,7 @@ export function useAccounts(vaultLocked: boolean) {
       createAccountsLoader(patch => {
         if (patch.accounts !== undefined) setAccounts(patch.accounts);
         if (patch.loading !== undefined) setLoading(patch.loading);
+        if (patch.loaded !== undefined) setLoaded(patch.loaded);
         if (patch.error !== undefined) setError(patch.error);
         if (patch.heldCount !== undefined) setHeldCount(patch.heldCount);
       }),
@@ -243,6 +252,7 @@ export function useAccounts(vaultLocked: boolean) {
   return {
     accounts,
     loading,
+    loaded,
     error,
     heldCount,
     addAccount,

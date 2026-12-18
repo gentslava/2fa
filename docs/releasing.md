@@ -2,7 +2,7 @@
 
 The [Build and release workflow](../.github/workflows/release.yml) runs on pushes
 to `master`, pushes of `v*` tags, and manual **Run workflow** requests. It uses
-Node.js 24, installs the locked dependencies, typechecks, builds once, checks
+Node.js 24, installs the locked dependencies, typechecks, runs unit tests, builds once, checks
 the emitted extension and packages that exact `dist/` tree. It does not launch
 a browser.
 

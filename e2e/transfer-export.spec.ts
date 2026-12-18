@@ -1,7 +1,7 @@
 // Moving accounts to Google Authenticator: choose them, then page through
 // migration QR codes.
 
-import { cards, expect, openPage, otherSecret, test } from './fixtures';
+import { cards, expect, openSettings, openPage, otherSecret, test } from './fixtures';
 
 test.afterEach(({ pageErrors }) => {
   expect(pageErrors, 'uncaught exceptions on extension pages').toEqual([]);
@@ -10,7 +10,6 @@ test.afterEach(({ pageErrors }) => {
 test('export to Google Authenticator lets you choose accounts and pages through codes', async ({ context, extensionId }) => {
   const page = await openPage(context, extensionId, 'popup.html');
 
-  // Imports are not held to the free limit; adding by hand may be.
   await page.getByRole('button', { name: 'In another app or a backup file' }).click();
   await page.getByRole('button', { name: 'Paste links', exact: true }).click();
   const paste = page.getByRole('dialog', { name: 'Paste otpauth:// links' });
@@ -23,7 +22,7 @@ test('export to Google Authenticator lets you choose accounts and pages through 
   await paste.getByRole('button', { name: 'Import', exact: true }).click();
   await expect(cards(page)).toHaveCount(11);
 
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await openSettings(page, 'Backup');
   await page.getByRole('button', { name: 'Export', exact: true }).click();
   await page.getByRole('button', { name: 'Choose accounts' }).click();
 
@@ -80,7 +79,7 @@ test('an account Google Authenticator cannot carry is named, not ticked and not 
   await paste.getByRole('button', { name: 'Import', exact: true }).click();
   await expect(cards(page)).toHaveCount(3);
 
-  await page.getByRole('button', { name: 'Settings' }).click();
+  await openSettings(page, 'Backup');
   await page.getByRole('button', { name: 'Export', exact: true }).click();
   await page.getByRole('button', { name: 'Choose accounts' }).click();
 

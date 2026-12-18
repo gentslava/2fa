@@ -23,7 +23,7 @@ const suites = [
   ['groups', () => import('./groups.test')],
   ['recovery', () => import('./recovery.test')],
   ['restoring an automatic copy', () => import('./restore.test')],
-  ['review prompt', () => import('./review-prompt.test')],
+  ['the dot on the toolbar icon', () => import('./update-badge.test')],
   ['backup reminder', () => import('./backup-reminder.test')],
   ['time sync', () => import('./time-sync.test')],
   ['wrong clocks', () => import('./clock.test')],
@@ -39,6 +39,7 @@ const suites = [
   ['writing from two surfaces at once', () => import('./concurrency.test')],
   ['shared vectors', () => import('./parity.test')],
   ['sharing codes by link', () => import('./share.test')],
+  ['phone transfer', () => import('./transfer-qr.test')],
   ['moving accounts to another app by QR', () => import('./transfer.test')],
   ['steam guard', () => import('./steam.test')],
   ['where the app opens', () => import('./open-mode.test')],
@@ -49,6 +50,7 @@ const suites = [
   ['why a camera is refused', () => import('./camera-denial.test')],
   ['what is wrong with a refused secret', () => import('./secret-problem.test')],
   ['the store listing against the manifest', () => import('./listing.test')],
+  ['what the 2026-11-25 audit found', () => import('./audit-fixes.test')],
 ] as const;
 
 for (const [name, load] of suites) {

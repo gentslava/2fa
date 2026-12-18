@@ -28,6 +28,12 @@ export function otherSecret(index: number): string {
 }
 
 interface Fixtures {
+  /**
+   * More switches for the browser, for a test that needs a different machine
+   * than the one it runs on — `test.use({ browserArgs: [...] })`. A computer
+   * with no camera is `--use-fake-device-for-media-stream=device-count=0`.
+   */
+  browserArgs: string[];
   context: BrowserContext;
   serviceWorker: Worker;
   extensionId: string;
@@ -40,12 +46,15 @@ export const test = base.extend<Fixtures>({
     await use([]);
   },
 
-  context: async ({ pageErrors }, use) => {
+  browserArgs: [[], { option: true }],
+
+  context: async ({ pageErrors, browserArgs }, use) => {
     const profile = mkdtempSync(join(tmpdir(), 'authenticator-e2e-'));
     const context = await chromium.launchPersistentContext(profile, {
       channel: 'chromium',
+      executablePath: process.env.CHROMIUM_PATH,
       headless: !process.env.HEADED,
-      args: [`--disable-extensions-except=${EXTENSION_DIR}`, `--load-extension=${EXTENSION_DIR}`],
+      args: [`--disable-extensions-except=${EXTENSION_DIR}`, `--load-extension=${EXTENSION_DIR}`, ...browserArgs],
     });
     // Nothing leaves the machine. The popup's clock check, the welcome tab the
     // install opens and the banner images would otherwise make the result
@@ -90,6 +99,28 @@ export async function openPage(context: BrowserContext, extensionId: string, fil
   return page;
 }
 
+/**
+ * Open Settings, on one of its tabs. The gear opens General (language, look,
+ * window, clock); the password and the look-alike warning are under Security,
+ * files, copies and other devices under Backup, and what the extension does on
+ * a website under Sites.
+ */
+export async function openSettings(page: Page, tab?: 'General' | 'Security' | 'Backup' | 'Sites'): Promise<void> {
+  // The gear is a switch: pressed with Settings already up, it closes them.
+  // A test that reloads to force a check-in cannot know which it will find —
+  // the check-in sometimes lands without the reload — so look first.
+  const strip = page.getByRole('tablist', { name: 'Settings' });
+  if (!(await strip.isVisible())) await page.getByRole('button', { name: 'Settings' }).click();
+  await expect(strip).toBeVisible();
+  if (tab) await settingsTab(page, tab);
+}
+
+export async function settingsTab(page: Page, tab: 'General' | 'Security' | 'Backup' | 'Sites'): Promise<void> {
+  const button = page.getByRole('tab', { name: tab, exact: true });
+  await button.click();
+  await expect(button).toHaveAttribute('aria-selected', 'true');
+}
+
 export const cards = (page: Page) => page.getByTestId('account-card');
 
 /** The names on the rows, top to bottom. The name is the row's first truncating span. */
@@ -111,12 +142,14 @@ export async function addAccountByHand(page: Page, name: string, secret = SECRET
   if (before === 0 && !(await fab.isVisible())) {
     await page.getByRole('button', { name: 'I have a secret key' }).click();
   } else {
+    // The + opens a menu: QR code or typing the key; the form opens on that tab.
     await fab.click();
+    await page.getByRole('menuitem', { name: 'Manual', exact: true }).click();
   }
 
   const dialog = page.getByRole('dialog', { name: 'Add Account' });
   await expect(dialog).toBeVisible();
-  // The form opens on the QR tab; typing a key is the other one.
+  // The chooser's way in opens on the QR tab; the + menu's "Manual" on this one.
   await dialog.getByRole('button', { name: 'Manual', exact: true }).click();
   await expect(dialog.getByRole('button', { name: 'Manual', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await dialog.getByLabel('Account Name').fill(name);

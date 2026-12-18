@@ -147,17 +147,23 @@ type TranslationKeys = {
   'addAccount.errorNameRequired': string;
   'addAccount.errorInvalidSecret': string;
   'addAccount.errorInvalidQR': string;
+  // A QR that is a web address: the site it opens, said back ({0} = its host).
+  'addAccount.errorQrWebSite': string;
+  /** Microsoft's own setup QR (phonefactor://): only its app reads it; the page offers another one behind a link */
+  'addAccount.errorMicrosoftQr': string;
   'addAccount.errorHotp': string;
   /** A code understood and refused: an OTP kind or parameters (MD5, 4 digits) we cannot generate */
   'addAccount.errorUnsupportedCode': string;
   /** An otpauth:// or migration QR whose payload cannot be read */
   'addAccount.errorDamagedQR': string;
   'addAccount.pastedMigration': string;
+  'addAccount.pastedLinkUnclear': string;
   'addAccount.errorScanFailed': string;
   'addAccount.errorNoQr': string;
   'addAccount.errorNameMissing': string;
   'addAccount.errorSecretMissing': string;
   'addAccount.errorSecretIsCode': string;
+  'addAccount.errorSecretWebLink': string;
   'addAccount.errorSecretShort': string;
   'addAccount.errorSecretChars': string;
   'addAccount.errorNoQrScreen': string;
@@ -207,6 +213,7 @@ type TranslationKeys = {
   'addAccount.issuer': string;
   'addAccount.issuerPlaceholder': string;
   'addAccount.secretKey': string;
+  'addAccount.secretKeyNotCode': string;
   'addAccount.secretKeyPlaceholder': string;
   'addAccount.advanced': string;
   'addAccount.algorithm': string;
@@ -232,11 +239,6 @@ type TranslationKeys = {
   'delete.confirm': string;
   'delete.warning': string;
   'delete.cannotUndo': string;
-
-  // Review prompt
-  'review.pitch': string;
-  'review.rateStars': string;
-  'review.later': string;
 
   // Theme
   'theme.toggle': string;
@@ -332,6 +334,9 @@ type VaultTranslationKeys = {
   'vault.passkey.on': string;
   'vault.passkey.unlockButton': string;
   'vault.passkey.unsupported': string;
+  'vault.passkey.noPrf': string;
+  'vault.passkey.noPrfWindows': string;
+  'vault.passkey.leftBehindWindows': string;
   'vault.passkey.failed': string;
   'vault.passkey.cancelled': string;
   'vault.passkey.confirmRegister': string;
@@ -377,11 +382,11 @@ type VaultTranslationKeys = {
   'export.ga': string;
   'export.gaHint': string;
   'export.gaChoose': string;
-  'transfer.title': string;
-  'transfer.selected': string;
+  'export.gaTitle': string;
+  'export.gaSelected': string;
   'transfer.selectAll': string;
   'transfer.selectNone': string;
-  'transfer.next': string;
+  'export.gaNext': string;
   'transfer.skipSteam': string;
   'transfer.skipSecret': string;
   'transfer.skipPeriod': string;
@@ -392,9 +397,43 @@ type VaultTranslationKeys = {
   'settings.avatars': string;
   'settings.avatarsHint': string;
   'settings.version': string;
-  'settings.rateUs': string;
   'export.uri': string;
   'export.uriHint': string;
+
+  // Moving accounts to a phone by QR code (TransferModal)
+  'transfer.button': string;
+  'transfer.title': string;
+  'transfer.intro': string;
+  'transfer.caution': string;
+  'transfer.selected': string;
+  'transfer.all': string;
+  'transfer.none': string;
+  'transfer.show': string;
+  'transfer.codeOf': string;
+  'transfer.scan': string;
+  'transfer.inCode': string;
+  'transfer.single': string;
+  'transfer.skipped': string;
+  'transfer.prev': string;
+  'transfer.next': string;
+  'transfer.done': string;
+  'transfer.empty': string;
+  'transfer.failed': string;
+  /** After the last code: what the phone should show, and that nothing left here. {0} = accounts moved. */
+  'transfer.checkTitle': string;
+  'transfer.checkText': string;
+  /** The first screen where there is a phone app to offer: why move, then the two numbered steps. */
+  /**
+   * One account's own QR code, for another authenticator (AccountQrModal).
+   * `oneButton` is the menu item and the link under the key in Edit;
+   * `oneOdd` and `oneSteam` are the note for an account not every app can take.
+   */
+  'transfer.oneButton': string;
+  'transfer.oneTitle': string;
+  'transfer.oneScan': string;
+  'transfer.oneCaution': string;
+  'transfer.oneOdd': string;
+  'transfer.oneSteam': string;
   'export.uriSkipped': string;
   /** "{0}" accounts written to a CXF file, "{1}" Steam Guard accounts CXF cannot carry */
   'export.cxfSkippedSteam': string;
@@ -572,6 +611,10 @@ type VaultTranslationKeys = {
   'update.feature.accountSites': string;
   'update.feature.copyForSite': string;
   'update.feature.importEncrypted': string;
+  'update.feature.settingsTabs': string;
+  'update.feature.accountQr': string;
+  'update.feature.addToPhone': string;
+  'update.feature.saferFill': string;
   'edit.secretHint': string;
   'edit.secretDuplicate': string;
   'accounts.notFound': string;
@@ -641,6 +684,10 @@ type VaultTranslationKeys = {
   'settings.themeDark': string;
   'settings.sectionBrowser': string;
   'settings.sectionDiagnostics': string;
+  'settings.tabGeneral': string;
+  'settings.tabBackup': string;
+  'settings.sectionWindow': string;
+  'settings.sectionDevices': string;
 };
 
 // Strings that count something carry plural blocks —

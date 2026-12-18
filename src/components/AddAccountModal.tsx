@@ -2,16 +2,19 @@ import { useState, useRef, useEffect, useId } from 'react';
 import { Upload, Monitor, Loader2, Camera, ChevronDown, KeyRound, Smartphone, Globe, Clock } from 'lucide-react';
 import { QR_ANSWER_ROW, QrAnswerFold } from './QrAnswerRow';
 import type { Account } from '@/types';
-import { validateSecret, cleanSecret, secretProblem } from '@/utils/totp';
-import { parseQRCode, parseOTPAuthURL, generateRandomColor, qrFailureKey, UnsupportedOTPTypeError } from '@/utils/qr-parser';
+import { validateSecret, cleanSecret, secretProblem, secretCharsKind, isUsableSecret } from '@/utils/totp';
+import { parseQRCode, parseOTPAuthURL, generateRandomColor, qrFailureKey, qrFailureMessage, UnsupportedOTPTypeError } from '@/utils/qr-parser';
 import { saveErrorMessage } from '@/utils/save-error';
 import { captureCurrentTab } from '@/utils/screen-capture';
 import { decodeQrFromImage } from '@/utils/qr-decode';
 import { ModalHeader } from './ModalHeader';
 import { GroupInput } from './GroupInput';
 import { createT, type Language } from '@/utils/i18n';
-import { looksLikeURIList } from '@/utils/uri-import';
+import { linkDropsParameters, otpauthLinksIn, settlePastedLink } from '@/utils/uri-import';
 import { steamSecretToBase32 } from '@/utils/import-formats';
+
+/** The longest period codes are generated for (totp.ts safePeriod, qr-parser.ts). */
+const MAX_PERIOD_SECONDS = 3600;
 
 interface AddAccountModalProps {
   onClose: () => void;
@@ -175,14 +178,20 @@ export function AddAccountModal({ onClose, onAdd, language, groups = [], default
 
     if (!validateSecret(usableSecret)) {
       const problem = secretProblem(usableSecret);
+      const kind = problem === 'chars' ? secretCharsKind(usableSecret) : undefined;
       fail(
         problem === 'code'
           ? 'addAccount.errorSecretIsCode'
           : problem === 'short'
             ? 'addAccount.errorSecretShort'
-            : problem === 'chars'
-              ? 'addAccount.errorSecretChars'
-              : 'addAccount.errorInvalidSecret'
+            : kind === 'link_web'
+              // A web address (72 people in 1.16.7's first five days): the
+              // letters-and-digits sentence told them nothing about where the
+              // key is.
+              ? 'addAccount.errorSecretWebLink'
+              : problem === 'chars'
+                ? 'addAccount.errorSecretChars'
+                : 'addAccount.errorInvalidSecret',
       );
       pointAt('secret');
       return;
@@ -260,20 +269,64 @@ export function AddAccountModal({ onClose, onAdd, language, groups = [], default
    */
   const handleSecretChange = (value: string) => {
     setSecret(value);
+    // Found anywhere in what was pasted, not only at its start: a link copied
+    // with the quotes and comma of a JSON export, or with a label before it,
+    // used to stay in the field as a key that could only be refused.
     const trimmed = value.trim();
-    // Same predicate the two file inputs use, imported rather than re-typed:
-    // three copies of "is this a list of links" is how they stop agreeing.
-    if (!looksLikeURIList(trimmed)) return;
+    const links = otpauthLinksIn(value);
+    if (links.length === 0) return;
 
     // One form holds one account. A migration link holds however many the user
     // exported, so saying where they go is more use than failing quietly.
-    if (/^otpauth-migration:\/\//i.test(trimmed)) {
+    if (links.length > 1 || /^otpauth-migration:\/\//i.test(links[0])) {
       fail('addAccount.pastedMigration');
       return;
     }
 
+    // From where the link starts — a label or a quote before it is not part
+    // of it — read as settlePastedLink decides: whole, or without a note typed
+    // after its last value. A note glued onto a key that came last made wrong
+    // codes; cutting at the first space made wrong codes of a key written in
+    // groups. When the two readings are two plausible keys, nothing is
+    // guessed: the user is asked for the link on its own (audit 2026-11-25).
+    const fromStart = trimmed.slice(Math.max(0, trimmed.search(/otpauth:\/\//i)));
+    // And up to a quote or bracket of the text around it (a JSON export's
+    // `",`): a real link never holds one unencoded, while a space it may.
+    const wrapEnd = fromStart.search(/["<>`]/);
+    const fromLink = wrapEnd === -1 ? fromStart : fromStart.slice(0, wrapEnd);
+    const settled = settlePastedLink(fromLink);
+    if (settled === null) {
+      fail('addAccount.pastedLinkUnclear');
+      return;
+    }
+    // Then the link as the search found it, ended at a quote or bracket of the
+    // text around it — but not when a raw space inside a value cut it short:
+    // that reading would quietly put 6 digits and 30 seconds in place of what
+    // the link said.
+    const candidates = [settled];
+    if (links[0] !== settled && !linkDropsParameters(fromLink, links[0])) candidates.push(links[0]);
+
     try {
-      const parsed = parseOTPAuthURL(trimmed);
+      let parsed: ReturnType<typeof parseOTPAuthURL> = null;
+      let refused: UnsupportedOTPTypeError | null = null;
+      for (const candidate of candidates) {
+        let reading: ReturnType<typeof parseOTPAuthURL> = null;
+        try {
+          reading = parseOTPAuthURL(candidate);
+        } catch (error) {
+          if (!(error instanceof UnsupportedOTPTypeError)) throw error;
+          refused ??= error;
+        }
+        if (!reading) continue;
+        parsed ??= reading;
+        // A reading with a key that cannot make codes — the quote of a JSON
+        // export still on its end — gives way to the next one.
+        if (isUsableSecret(reading.secret)) {
+          parsed = reading;
+          break;
+        }
+      }
+      if (!parsed && refused) throw refused;
       if (!parsed) return;
       setName(parsed.name);
       // "Unknown" is what the parser invents for a link with no issuer at all;
@@ -399,7 +452,7 @@ export function AddAccountModal({ onClose, onAdd, language, groups = [], default
         // the extension's own chrome.
         console.error('Failed to parse QR code (content withheld)');
         // Ours but unreadable says so; "invalid QR" is for everything else.
-        fail(qrFailureKey(result));
+        failSave(qrFailureMessage(t, result, qrFailureKey(result)));
       }
     } catch (err) {
       console.error('QR scan error:', err);
@@ -558,7 +611,7 @@ export function AddAccountModal({ onClose, onAdd, language, groups = [], default
                 </label>
                 <input
                   id={`${ids}-name`}
-                  type="text"
+                  type="text" autoCorrect="off" autoComplete="off" spellCheck={false} autoCapitalize="none"
                   value={name}
                   onChange={(e) => {
                     setName(e.target.value);
@@ -572,11 +625,11 @@ export function AddAccountModal({ onClose, onAdd, language, groups = [], default
 
               <div>
                 <label htmlFor={`${ids}-secret`} className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">
-                  {t('addAccount.secretKey')}
+                  {t('addAccount.secretKeyNotCode')}
                 </label>
                 <input
                   id={`${ids}-secret`}
-                  type="text"
+                  type="text" autoCorrect="off" autoComplete="off" spellCheck={false} autoCapitalize="characters"
                   value={secret}
                   onChange={(e) => {
                     handleSecretChange(e.target.value);
@@ -641,7 +694,7 @@ export function AddAccountModal({ onClose, onAdd, language, groups = [], default
                     </label>
                     <input
                       id={`${ids}-issuer`}
-                      type="text"
+                      type="text" autoCorrect="off" autoComplete="off" spellCheck={false} autoCapitalize="none"
                       value={issuer}
                       onChange={(e) => setIssuer(e.target.value)}
                       placeholder={t('addAccount.issuerPlaceholder')}
@@ -707,6 +760,8 @@ export function AddAccountModal({ onClose, onAdd, language, groups = [], default
                     <input
                       id={`${ids}-period`}
                       type="number"
+                      min={1}
+                      max={MAX_PERIOD_SECONDS}
                       value={period}
                       onChange={(e) => setPeriod(parseInt(e.target.value))}
                       className={FIELD}
@@ -786,11 +841,13 @@ export function AddAccountModal({ onClose, onAdd, language, groups = [], default
               </div>
 
               {/* Scan from screen */}
-              <div className="relative flex items-center justify-center">
-                <div className="absolute inset-0 flex items-center">
-                  <div className="w-full border-t border-gray-200 dark:border-dark-600"></div>
-                </div>
-                <span className="relative bg-gray-50 dark:bg-dark-800 px-3 text-xs text-gray-500 dark:text-gray-400">{t('accounts.or')}</span>
+              {/* Two rules either side of the word rather than one rule under a
+                  patch of background: the patch was the sheet's colour, and
+                  showed as a box wherever the sheet's colour is another. */}
+              <div className="flex items-center gap-3">
+                <div className="flex-1 border-t border-gray-200 dark:border-dark-600"></div>
+                <span className="text-xs text-gray-500 dark:text-gray-400">{t('accounts.or')}</span>
+                <div className="flex-1 border-t border-gray-200 dark:border-dark-600"></div>
               </div>
 
               <button

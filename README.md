@@ -39,8 +39,7 @@ A privacy-focused TOTP authenticator for Chrome. This fork removes upstream's Pr
   Hello or your phone through the WebAuthn PRF extension, with no new permission
   (see [Unlocking with a passkey](#unlocking-with-a-passkey))
 - **Share an account's codes by link**, for five minutes to an hour — the link
-  carries pre-computed codes, never the secret, and there is no server behind
-  it (see [Sharing codes by link](#sharing-codes-by-link))
+  carries pre-computed codes, never the secret, and opens in a browser (see [Sharing codes by link](#sharing-codes-by-link))
 - **Move an account to another app** — Share → Show QR code shows the account's
   otpauth:// QR for Google Authenticator, Aegis and other apps; unlike the link,
   it carries the secret, and the access it gives is permanent
@@ -62,7 +61,7 @@ A privacy-focused TOTP authenticator for Chrome. This fork removes upstream's Pr
 - Export and import for cross-device migration, including
   [Credential Exchange Format](#credential-exchange-format) — the FIDO Alliance
   interchange format other password managers and authenticators can read
-- 20 UI languages, chosen from the browser's own language on first open and overridable in Settings
+- 21 UI languages, chosen from the browser's own language on first open and overridable in Settings
 - Works fully offline — codes never need a connection, and the popup renders before any network request
 - Free, with unlimited accounts and no license or server policy checks
 
@@ -288,10 +287,10 @@ site repository at `authenticator.sh/s`.
   six-digit codes is about 550 characters: readable as a QR code from a screen,
   which is the one way to pass a link that leaves no copy in a messenger's
   cloud, and short enough for email clients that wrap at 998 characters.
-- **There is no server.** The whole payload travels in the URL fragment, which
-  browsers never send to a host. Nothing is uploaded when a link is made and
-  nothing is stored when it is opened, so there is no database of shared codes
-  to breach and no revocation that would be theatre.
+- **Sharing uses an external viewer.** The extension generates the URL locally.
+  The fragment after `#` carries the codes. The viewer's scripts can read it
+  and browser history can keep it. Links cannot be revoked. Use a password
+  and send it separately.
 - **Optional password.** Without one, the sixteen random bytes in the link are
   the key (HKDF-SHA256). With one, the key is PBKDF2 of the password salted
   with those bytes — the same stretching as the vault — so the link alone and
@@ -300,6 +299,31 @@ site repository at `authenticator.sh/s`.
 - **The two sides share a fixture, not code.** The extension seals links and
   the site opens them; `test/fixtures/share-vectors.json` pins the exact bytes
   for six cases and both repositories assert against it.
+
+## Update on macOS
+
+Back up your accounts with **Settings → Backup → Export** and set a password.
+Keep the existing extension installed. Removing it can erase local data.
+
+From this checkout, run the following with Python 3 for a fresh installation.
+
+```sh
+./scripts/update.command
+```
+
+The updater downloads the latest GitHub Release, checks its SHA-256 against
+the attached checksum and extracts it into one stable directory under
+`~/Library/Application Support/Authenticator Fork/`. The checksum detects
+corruption. You still need to trust the GitHub release publisher.
+Choose **Load unpacked** once in `chrome://extensions` with Developer mode on.
+Run the same command again for future releases and click **Reload** in Chrome.
+There is no background updater or local ZIP archive.
+
+**Already using an unpacked release?** Pass its exact folder each time to
+keep the extension ID and storage. For example, if you loaded this checkout’s
+`dist` directory, run `./scripts/update.command "$PWD/dist"`. The updater
+only replaces a directory whose files match a published release. If you have
+a custom build, keep your folder and backup until you verify the migration.
 
 ## Install from ZIP
 
@@ -452,15 +476,14 @@ src/
 
 The only automatic HTTPS requests made by this fork are cached clock checks against the three time sources below. They contain no account information, installation identifier or usage events. The manifest's `connect-src` policy restricts extension requests to these hosts and local resources; the build check rejects upstream billing endpoints. No welcome or uninstall website opens automatically, and websites cannot message the extension.
 
-Help, sharing and review links are opened only when you choose them. Those pages are external websites, with their own code and privacy policies. Optional Chrome Sync is provided by the browser through your Google account, separately from extension HTTPS requests.
+Help and sharing links are opened only when you choose them. Those pages are external websites, with their own code and privacy policies. Optional Chrome Sync is provided by the browser through your Google account, separately from extension HTTPS requests.
 
 | URL                                         | When                          | Purpose                        |
 |---------------------------------------------|-------------------------------|--------------------------------|
-| `https://chromewebstore.google.com/.../reviews` | User takes the rating prompt | Opens the Web Store review form |
 | `https://www.authenticator.sh/support`      | User clicks "Help & support"  | Opens the support page         |
 | `https://www.authenticator.sh/faq` (or `/<lang>/faq`) | User clicks the help icon, or "How do I fix this?" on the clock warning | Opens the answers, in the popup's language |
 | `https://time.akamai.com/?iso`              | Popup open (optional, cached) | Clock drift detection for TOTP |
-| `https://timeapi.io/api/time/current/zone?timeZone=UTC` | Popup open (optional, cached) | Clock drift detection for TOTP |
+| `https://time.now/developer/api/timezone/Etc/UTC` | Popup open (optional, cached) | Clock drift detection for TOTP |
 | `https://cloudflare.com/cdn-cgi/trace`      | Popup open (optional, cached) | Clock drift detection for TOTP |
 
 Camera scanning uses `getUserMedia` on an extension page opened in a tab. That
@@ -488,7 +511,7 @@ The cleanup is local and does not contact upstream to delete anything already se
 |-------|----------|---------|
 | `chrome.storage.local` | Accounts (encrypted when password protection is on), settings, and — only while password protection is off — the per-site usage history | Always used; primary |
 | `chrome.storage.session` | The unlocked master key, the selected group filter and the per-site usage history — memory only, cleared when the browser closes | Only while unlocked |
-| `chrome.storage.sync` | A copy of the accounts and the vault metadata, replicated by Chrome **through the user's own Google account** | On, switchable off |
+| `chrome.storage.sync` | A copy of the accounts and the vault metadata, replicated by Chrome **through the user's own Google account** | Off on fresh installs. Existing profiles keep their setting. |
 | IndexedDB | Seven rolling snapshots, in the same form as the primary store | Always used |
 
 Two consequences worth stating plainly:

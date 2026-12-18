@@ -263,7 +263,7 @@ if (workerPath) {
   if (manifest?.externally_connectable) problem('websites can connect to the extension');
   const policy = manifest?.content_security_policy as { extension_pages?: string } | undefined;
   const connect = policy?.extension_pages?.match(/(?:^|;)\s*connect-src\s+([^;]+)/)?.[1]?.split(/\s+/).sort();
-  const allowed = ["'self'", 'data:', 'blob:', 'https://time.akamai.com', 'https://timeapi.io', 'https://cloudflare.com'].sort();
+  const allowed = ["'self'", 'data:', 'blob:', 'https://time.akamai.com', 'https://time.now', 'https://cloudflare.com'].sort();
   if (JSON.stringify(connect) !== JSON.stringify(allowed)) problem('network policy must allow only local resources and the three clock sources');
   console.log('privacy: billing absent; network restricted to clock sources');
 }

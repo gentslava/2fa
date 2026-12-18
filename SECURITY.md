@@ -52,11 +52,10 @@ report that one is already broken is exactly the kind of report we want:
   it is deliberately not part of the site's React application. Its only network
   request is to our own `/api/time`, which sends nothing about the caller. Any
   script on that page that could read `location.hash` is a vulnerability.
-- **The fragment leaves the address bar immediately.** It is moved into
-  `sessionStorage` (tab-scoped, not synced) before anything else happens, so it
-  is not carried into synced browsing history. One slot per link, named by a
-  random id kept in that history entry's state, so several links opened in one
-  tab do not read each other.
+- **History can retain a share link.** The recipient's browser can record
+  the entire URL before the page clears its fragment. Synced history may
+  copy it to other devices. Use a password for sensitive shares and send
+  it separately.
 - **A password is a second factor, not a second lock.** With one, the
   decryption key is derived from the password together with random bytes
   carried in the link (PBKDF2-HMAC-SHA256, 600 000 iterations); neither the

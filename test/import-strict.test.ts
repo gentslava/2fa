@@ -264,6 +264,31 @@ export async function run(): Promise<void> {
     check(`${text.slice(0, 30)} is not ours — the scanner keeps looking`, !qr.isAuthenticatorQR(text) && qr.qrFailureKey(text) === 'addAccount.errorInvalidQR');
   }
 
+  // A QR that is not ours is named by kind, and Microsoft's own gets its own sentence.
+  const msQr = 'phonefactor://activate_account?code=123456789&url=https%3A%2F%2Fexample.invalid';
+  check("Microsoft's setup code says which link to click", qr.qrFailureKey(msQr) === 'addAccount.errorMicrosoftQr' && qr.qrFailureKind(msQr) === 'microsoft');
+  check('a web address is "web"', qr.foreignQrKind('https://example.com/login') === 'web');
+  // `web` in 1.16.3 was all three of these.
+  check('an app store link is "web_store"', qr.foreignQrKind('https://apps.apple.com/app/id123') === 'web_store' && qr.foreignQrKind('https://play.google.com/store/apps/details?id=x') === 'web_store' && qr.foreignQrKind('https://acme.onelink.me/abc') === 'web_store');
+  check('a look-alike of a store is not', qr.foreignQrKind('https://notplay.google.com.example.org/') === 'web' && qr.foreignQrKind('https://example.com/apps.apple.com') === 'web');
+  check('a web address carrying a key or an otpauth link is "web_key"', qr.foreignQrKind(`https://example.com/2fa?secret=${SECRET}`) === 'web_key' && qr.foreignQrKind('https://example.com/qr?uri=otpauth%3A%2F%2Ftotp%2Fa') === 'web_key');
+  check('a web address with some other "secret" is not', qr.foreignQrKind('https://example.com/reset?secret=abc') === 'web');
+  check('another app\'s link is "app"', qr.foreignQrKind('WIFI:S:home;T:WPA;;') === 'app' && qr.foreignQrKind('oktaverify://x') === 'okta');
+  check('plain words are "text", nothing is "empty"', qr.foreignQrKind('hello there') === 'text' && qr.foreignQrKind('  ') === 'empty');
+  check('one of ours has no foreign kind', qr.qrFailureKind('otpauth://totp/a?secret=!') === undefined);
+
+  // The site a web-address QR opens is said back, on screen only.
+  check('a web QR names its site, without www', qr.qrSiteHost('https://www.example.com/login?next=/') === 'example.com');
+  check('a store link too', qr.qrSiteHost('https://play.google.com/store/apps/details?id=x') === 'play.google.com');
+  check('not one that may carry a key', qr.qrSiteHost(`https://example.com/2fa?secret=${SECRET}`) === null);
+  check('not an app link, text or one of ours', qr.qrSiteHost('tg://login?token=x') === null && qr.qrSiteHost('hello') === null && qr.qrSiteHost('otpauth://totp/a?secret=!') === null);
+  check('a non-Latin name as the browser shows it, in punycode', qr.qrSiteHost('https://пример.рф/') === 'xn--e1afmkfd.xn--p1ai');
+  check('no bare host, and no endless one', qr.qrSiteHost('http://localhost:8080/') === null && qr.qrSiteHost(`https://${'a'.repeat(70)}.com/`) === null);
+  {
+    const t = (key: string, ...args: (string | number)[]) => `${key}|${args.join(',')}`;
+    check('the message names the site for "invalid QR" only', qr.qrFailureMessage(t as never, 'https://example.com/', 'addAccount.errorInvalidQR') === 'addAccount.errorQrWebSite|\u2068example.com\u2069' && qr.qrFailureMessage(t as never, 'https://example.com/', 'addAccount.errorMicrosoftQr') === 'addAccount.errorMicrosoftQr|');
+  }
+
   // ---- 4. the scanner's upload control is a real button ------------------------
 
   scenario('The scanner\'s "Choose image" is a focusable button');

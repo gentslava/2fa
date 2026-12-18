@@ -1,5 +1,5 @@
 import { useId, useState } from 'react';
-import { Eye, EyeOff, Plus, X } from 'lucide-react';
+import { Eye, EyeOff, Plus, QrCode, X } from 'lucide-react';
 import type { Account } from '@/types';
 import { ModalHeader } from './ModalHeader';
 import { GroupInput } from './GroupInput';
@@ -19,9 +19,11 @@ interface EditAccountModalProps {
   accounts?: Pick<Account, 'id' | 'secret'>[];
   /** The page the popup was opened on, offered as a one-click site. */
   currentHost?: string | null;
+  /** Shows the account's own QR code, as saved — not what is typed here. */
+  onShowQr?: (account: Account) => void;
 }
 
-export function EditAccountModal({ account, onClose, onSave, language, groups = [], accounts = [], currentHost = null }: EditAccountModalProps) {
+export function EditAccountModal({ account, onClose, onSave, language, groups = [], accounts = [], currentHost = null, onShowQr }: EditAccountModalProps) {
   const t = createT(language);
   const ids = useId();
   const [name, setName] = useState(account.name);
@@ -149,7 +151,7 @@ export function EditAccountModal({ account, onClose, onSave, language, groups = 
               </label>
               <input
                 id={`${ids}-name`}
-                type="text"
+                type="text" autoCorrect="off" autoComplete="off" spellCheck={false} autoCapitalize="none"
                 value={name}
                 onChange={(e) => {
                   setName(e.target.value);
@@ -174,7 +176,7 @@ export function EditAccountModal({ account, onClose, onSave, language, groups = 
               </label>
               <input
                 id={`${ids}-issuer`}
-                type="text"
+                type="text" autoCorrect="off" autoComplete="off" spellCheck={false} autoCapitalize="none"
                 value={issuer}
                 onChange={(e) => setIssuer(e.target.value)}
                 className="w-full bg-white dark:bg-dark-900 text-gray-900 dark:text-gray-100 text-sm rounded-lg px-3 py-2 border border-gray-300 dark:border-dark-600 focus:border-accent-500 focus:ring-2 focus:ring-accent-500/20 outline-none transition-all placeholder-gray-400 dark:placeholder-gray-500"
@@ -192,7 +194,7 @@ export function EditAccountModal({ account, onClose, onSave, language, groups = 
                 <>
                   <input
                     id="edit-account-secret"
-                    type="text"
+                    type="text" autoCorrect="off" autoCapitalize="characters"
                     value={secret}
                     onChange={(e) => {
                       setSecret(e.target.value);
@@ -219,7 +221,7 @@ export function EditAccountModal({ account, onClose, onSave, language, groups = 
                 <div className="relative">
                   <input
                     id="edit-account-secret"
-                    type="text"
+                    type="text" autoCorrect="off" autoComplete="off" spellCheck={false} autoCapitalize="characters"
                     value={showSecret ? account.secret : maskedSecret}
                     readOnly
                     className="w-full bg-gray-50 dark:bg-dark-900/50 text-gray-900 dark:text-gray-100 text-sm font-mono rounded-lg px-3 py-2 pe-10 border border-gray-300 dark:border-dark-600 outline-none cursor-default"
@@ -234,6 +236,20 @@ export function EditAccountModal({ account, onClose, onSave, language, groups = 
                     {showSecret ? <EyeOff size={16} aria-hidden /> : <Eye size={16} aria-hidden />}
                   </button>
                 </div>
+              )}
+              {/* Beside the key because it is the key: whoever came here to
+                  copy it into another app wanted this instead. In words, not
+                  one more icon in the field — nobody guesses that a QR glyph
+                  there shows the account rather than scans one. */}
+              {!secretEditable && onShowQr && (
+                <button
+                  type="button"
+                  onClick={() => onShowQr(account)}
+                  className="mt-1.5 inline-flex items-center gap-1 text-xs font-medium text-accent-600 hover:underline dark:text-accent-300"
+                >
+                  <QrCode size={13} aria-hidden />
+                  {t('transfer.oneButton')}
+                </button>
               )}
             </div>
 

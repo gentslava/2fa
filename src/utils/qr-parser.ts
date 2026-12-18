@@ -504,7 +504,95 @@ export function qrFailureKey(text: string, error?: unknown): TranslationKey {
   if (error instanceof UnsupportedOTPTypeError) {
     return error.reason === 'hotp' ? 'addAccount.errorHotp' : 'addAccount.errorUnsupportedCode';
   }
-  return isAuthenticatorQR(text) ? 'addAccount.errorDamagedQR' : 'addAccount.errorInvalidQR';
+  if (isAuthenticatorQR(text)) return 'addAccount.errorDamagedQR';
+  return foreignQrKind(text) === 'microsoft' ? 'addAccount.errorMicrosoftQr' : 'addAccount.errorInvalidQR';
+}
+
+/**
+ * What a QR that is not an authenticator setup code is, as a kind.
+ *
+ * "This isn't an authenticator setup code" was the refusal people recovered
+ * from least (1–14 Nov 2026: 590 installs, 38 % added an account afterwards,
+ * against 52–86 % for the other common ones), and nothing recorded what they
+ * had scanned. The one case known by name is Microsoft's: its setup page
+ * shows a `phonefactor://` code first, which only Microsoft Authenticator
+ * reads, and keeps the ordinary one behind a link — that gets its own
+ * sentence. The rest is reported as a kind so the next sentence can be chosen
+ * from numbers.
+ *
+ * Only ever the kind: the text of a scanned code is never shown or sent.
+ *
+ * A week of 1.16.3 (17–24 Nov 2026, 234 installs refused in the popup): web
+ * 168, app 29, text 19, okta 1, microsoft none. Seven in ten are a web
+ * address, and three in ten of those go on to add an account — but a web
+ * address is anything, and which sentence would help depends on what. Two
+ * things can be told apart without the address leaving the device: a link to
+ * an app store or an app-link service (`web_store`: the QR that offers the
+ * site's own app, beside the one that sets up 2FA), and a web address that
+ * carries a key or an otpauth link inside it (`web_key`: one this app could
+ * have read). The three add up to the old `web`.
+ */
+export type ForeignQrKind = 'microsoft' | 'okta' | 'web_store' | 'web_key' | 'web' | 'app' | 'text' | 'empty';
+
+/** Where a QR sends a phone to get an app: the stores, and the services that redirect to them. */
+const APP_HOST = /(^|\.)(apps\.apple\.com|itunes\.apple\.com|play\.google\.com|appgallery\.huawei\.com|apps\.microsoft\.com|onelink\.me|app\.link|page\.link)$/;
+
+function webQrKind(value: string): 'web_store' | 'web_key' | 'web' {
+  if (/otpauth(-migration)?(:|%3a)/i.test(value)) return 'web_key';
+  try {
+    const url = new URL(value);
+    const secret = url.searchParams.get('secret');
+    if (secret && isUsableSecret(secret) && cleanSecret(secret).length >= 16) return 'web_key';
+    if (APP_HOST.test(url.hostname.toLowerCase())) return 'web_store';
+  } catch {
+    // Not an address a browser would open either.
+  }
+  return 'web';
+}
+
+export function foreignQrKind(text: string): ForeignQrKind {
+  const value = String(text ?? '').trim();
+  if (!value) return 'empty';
+  if (/^phonefactor:\/\//i.test(value)) return 'microsoft';
+  if (/^oktaverify:\/\//i.test(value)) return 'okta';
+  if (/^https?:\/\//i.test(value)) return webQrKind(value);
+  if (/^[a-z][a-z0-9+.-]{1,31}:/i.test(value)) return 'app';
+  return 'text';
+}
+
+/**
+ * The site a refused QR opens, to say back to the person: its host, or null
+ * when the code is not a plain web address (`web` or `web_store` — never
+ * `web_key`, whose address may carry a secret).
+ *
+ * Web addresses were 7 in 10 of refused QRs (17–24 Nov 2026) and the person
+ * typically scanned the same code again (2.6 tries each, 11–18 Dec): "not an
+ * authenticator setup code" did not say which code they had. The host only,
+ * as the browser itself shows it — punycode for a non-Latin name, so no
+ * look-alike letters — and only on screen: it is never stored or sent.
+ * Capped, because whoever printed the QR chose it.
+ */
+export function qrSiteHost(text: string): string | null {
+  const kind = foreignQrKind(text);
+  if (kind !== 'web' && kind !== 'web_store') return null;
+  try {
+    const host = new URL(String(text).trim()).hostname.toLowerCase().replace(/^www\./, '');
+    return /^[a-z0-9.-]{1,64}$/.test(host) && host.includes('.') ? host : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The words for a refused QR: the site it opens when it is a web address, else `key`'s. */
+export function qrFailureMessage(t: (key: TranslationKey, ...args: (string | number)[]) => string, text: string, key: TranslationKey): string {
+  const host = key === 'addAccount.errorInvalidQR' ? qrSiteHost(text) : null;
+  // Isolated, so a right-to-left sentence does not reorder the dots of the name.
+  return host ? t('addAccount.errorQrWebSite', `⁨${host}⁩`) : t(key);
+}
+
+/** The `kind` to report beside a QR refusal: what the code was, when it was not one of ours. */
+export function qrFailureKind(text: string): ForeignQrKind | undefined {
+  return isAuthenticatorQR(text) ? undefined : foreignQrKind(text);
 }
 
 export const ACCOUNT_COLORS = [

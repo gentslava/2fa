@@ -3,7 +3,7 @@
 // keys and are never read or rewritten here. No request is made to any server.
 
 const OBSOLETE_KEYS = new Set([
-  'codeSitesDaily',
+  'codeSitesDaily', 'openCount', 'reviewDismissed', 'reviewSnoozedUntilOpen', 'phoneMovedAt', 'headerCloudShown',
   'siteOpenedAt',
   'bannersDismissed',
   'noticesRead',

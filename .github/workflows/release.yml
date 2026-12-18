@@ -53,6 +53,7 @@ jobs:
 
       - run: npm ci
       - run: npm run typecheck
+      - run: npm test
       - run: npm run build
       - run: npm run check:bundle
       - run: npm run package:release
@@ -93,6 +94,8 @@ jobs:
           cat > release/notes.md <<EOF
           Built from commit [$GITHUB_SHA]($GITHUB_SERVER_URL/$GH_REPO/commit/$GITHUB_SHA).
 
+          [macOS updater and instructions]($GITHUB_SERVER_URL/$GH_REPO/blob/$GITHUB_SHA/README.md#update-on-macos)
+
           Download **authenticator.zip**, extract it, then open chrome://extensions,
           enable Developer mode and choose **Load unpacked** for the extracted folder.
 
@@ -102,6 +105,10 @@ jobs:
           The ZIP checksum and checksums of all unpacked files are attached.
           [Build log]($GITHUB_SERVER_URL/$GH_REPO/actions/runs/$GITHUB_RUN_ID).
           EOF
+
+          if [[ -f "docs/release-notes/$RELEASE_TAG.md" ]]; then
+            cat "docs/release-notes/$RELEASE_TAG.md" >> release/notes.md
+          fi
 
           if [[ "$release_state" == draft ]]; then
             gh release upload "$RELEASE_TAG" release/authenticator.zip release/authenticator.zip.sha256 "release/SHA256SUMS-v$RELEASE_VERSION.txt" --clobber

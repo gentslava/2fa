@@ -69,12 +69,12 @@ export function TransferExport({ accounts, language, onClose }: TransferExportPr
       className="fixed inset-0 z-50 flex flex-col bg-gray-50 dark:bg-dark-800 anim-sheet"
       role="dialog"
       aria-modal="true"
-      aria-label={t('transfer.title')}
+      aria-label={t('export.gaTitle')}
     >
-      <ModalHeader title={t('transfer.title')} back={t('common.back')} onBack={onClose} />
+      <ModalHeader title={t('export.gaTitle')} back={t('common.back')} onBack={onClose} />
 
       <div className="flex items-center justify-between gap-2 px-4 py-2 text-xs text-gray-600 dark:text-gray-400">
-        <span>{t('transfer.selected', selected.size, selectable.length)}</span>
+        <span>{t('export.gaSelected', selected.size, selectable.length)}</span>
         <button
           type="button"
           disabled={selectable.length === 0}
@@ -120,7 +120,7 @@ export function TransferExport({ accounts, language, onClose }: TransferExportPr
           onClick={next}
           className="w-full rounded-lg bg-accent-500 py-2.5 text-sm font-medium text-white transition-colors hover:bg-accent-600 disabled:opacity-40"
         >
-          {t('transfer.next', selected.size)}
+          {t('export.gaNext', selected.size)}
         </button>
       </div>
 

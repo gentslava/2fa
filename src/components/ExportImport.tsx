@@ -32,9 +32,10 @@ import {
   buildPlainBackupFile,
   buildURIBackupFile,
   uriBackupFileName,
-  downloadBackupFile,
+
   isEncryptedBackupFile,
   readEncryptedBackupFile,
+  saveBackupFile,
 } from '@/utils/backup-file';
 import { buildCxfFile, cxfExportable, cxfFileName, isCxfFile, readCxf } from '@/utils/cxf';
 import { isFreeOtpBackup, readFreeOtpBackup, readFreeOtpPreferences } from '@/utils/freeotp';
@@ -277,11 +278,14 @@ export function ExportImport({ onImportComplete, onExportComplete, language }: E
               ? uri.text
               : buildPlainBackupFile(accounts);
 
-      downloadBackupFile(
+      const saved = await saveBackupFile(
         contents,
         format === 'cxf' ? cxfFileName() : uri ? uriBackupFileName() : backupFileName(format === 'encrypted'),
         uri ? 'text/plain' : 'application/json'
       );
+      // The phone's share sheet closed with nothing chosen: no file exists, so
+      // nothing is said to be saved and the choice stays open for another go.
+      if (!saved) return;
 
       await markBackupDone(accounts.length);
       onExportComplete?.();

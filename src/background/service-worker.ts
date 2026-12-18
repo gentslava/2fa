@@ -14,6 +14,11 @@ chrome.runtime.onInstalled.addListener((details) => {
   void syncContextMenu();
   void applyOpenMode();
 
+  // Keep existing profiles and their sync preferences intact on update.
+  if (details.reason === 'install') {
+    void chrome.storage.local.set({ syncEnabled: false });
+  }
+
   if (details.reason === 'update') {
     // Unpacked extensions fire onInstalled('update') on every dev reload, even
     // without a version bump — only (re)arm the modal if this version hasn't

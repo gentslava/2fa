@@ -1,4 +1,4 @@
-import { addAccountByHand, cards, expect, openPage, otherSecret, storedAccounts, test } from './fixtures';
+import { addAccountByHand, cards, settingsTab, expect, openPage, otherSecret, storedAccounts, test } from './fixtures';
 
 test.afterEach(({ pageErrors }) => {
   expect(pageErrors, 'uncaught exceptions on extension pages').toEqual([]);
@@ -14,6 +14,7 @@ test('an old server policy cannot limit additions and no usage is sent upstream'
       billingEntitlement: null,
     });
   });
+  expect(await page.evaluate(async () => (await chrome.storage.local.get('syncEnabled')).syncEnabled)).toBe(false);
   for (let i = 1; i <= 6; i++) await addAccountByHand(page, `private${i}@example.com`, otherSecret(i));
   await page.reload();
   await expect(cards(page)).toHaveCount(6);
@@ -22,6 +23,7 @@ test('an old server policy cannot limit additions and no usage is sent upstream'
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();
   await expect(page.getByText(/Get Pro|Free plan|Cloud backup|Manage subscription/i)).toHaveCount(0);
+  await settingsTab(page, 'Backup');
   await expect(page.getByText('Backup & Restore', { exact: true })).toBeVisible();
   await expect(page.getByText('Sync across devices', { exact: true })).toBeVisible();
   // Exercise both entry points that used to start an automatic check-in.
@@ -29,7 +31,7 @@ test('an old server policy cannot limit additions and no usage is sent upstream'
   await page.waitForTimeout(1_000);
   expect(requests.filter(url => /authenticator\.sh|stripe\.com/.test(url))).toEqual([]);
   expect(context.pages().filter(tab => /^https?:/.test(tab.url()))).toHaveLength(0);
-  const state = await page.evaluate(() => chrome.storage.local.get(['billingInstall', 'billingEvents', 'billingOpens', 'billingOnboarding', 'codeSitesDaily']));
+  const state = await page.evaluate(() => chrome.storage.local.get(['billingInstall', 'billingEvents', 'billingOpens', 'billingOnboarding', 'codeSitesDaily', 'openCount', 'phoneMovedAt']));
   expect(state).toEqual({});
 });
 
